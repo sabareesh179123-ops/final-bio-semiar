@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bio Seminar: Adaptation Dynamics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-purple: #bc13fe;
+            --glass: rgba(255, 255, 255, 0.07);
+        }
+
+        body {
+            background-color: #020202;
+            color: #e0e0e0;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .orbitron { font-family: 'Orbitron', sans-serif; }
+
+        .slide {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0;
+            transform: translateY(50px);
+            pointer-events: none;
+        }
+
+        .slide.active {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .slide.prev {
+            opacity: 0;
+            transform: translateY(-50px);
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 3rem;
+            max-width: 900px;
+            width: 100%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+            transition: width 0.4s ease;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 1.2rem;
+            border-radius: 50%;
+            transition: 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            background: var(--neon-blue);
+            color: black;
+            box-shadow: 0 0 30px var(--neon-blue);
+        }
+
+        .nav-btn:disabled { opacity: 0.1; cursor: not-allowed; }
+
+        .intro-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
+            z-index: 200;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease;
+        }
+
+        .scanline {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent 50%, rgba(0, 242, 255, 0.03) 50%);
+            background-size: 100% 4px;
+            position: fixed;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .slide-num {
+            position: absolute;
+            top: 2rem;
+            left: 2rem;
+            font-family: 'Orbitron';
+            color: rgba(0, 242, 255, 0.2);
+            font-size: 1.5rem;
+            letter-spacing: 0.2em;
+        }
+
+        .mic-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(0, 242, 255, 0.1);
+            border: 2px solid var(--neon-blue);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+            cursor: pointer;
+            transition: 0.3s;
+            position: relative;
+        }
+
+        .mic-btn.listening {
+            background: var(--neon-blue);
+            box-shadow: 0 0 30px var(--neon-blue);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .qa-response {
+            margin-top: 2rem;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 1.5rem;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            min-height: 100px;
+        }
+
+        /* Settings Modal */
+        #settingsModal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 300;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="scanline"></div>
+    <div class="progress-bar" id="progressBar"></div>
+
+    <!-- Settings Trigger -->
+    <button onclick="toggleSettings(true)" class="fixed top-6 right-6 z-[150] opacity-30 hover:opacity-100 transition">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+    </button>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal">
+        <div class="glass-panel max-w-md p-8">
+            <h3 class="orbitron text-xl text-cyan-400 mb-4">AI CONFIGURATION</h3>
+            <p class="text-gray-400 text-sm mb-6">Enter your Gemini API key to enable voice synthesis and analysis. Your key is stored locally.</p>
+            <input type="password" id="apiKeyInput" placeholder="Enter Gemini API Key" class="w-full bg-black/50 border border-cyan-500/30 rounded-lg p-3 text-white mb-6 outline-none focus:border-cyan-400 transition">
+            <div class="flex gap-4">
+                <button onclick="saveSettings()" class="flex-1 bg-cyan-500 text-black orbitron font-bold py-3 rounded-lg hover:bg-cyan-400 transition">SAVE KEY</button>
+                <button onclick="toggleSettings(false)" class="flex-1 bg-white/10 text-white orbitron font-bold py-3 rounded-lg hover:bg-white/20 transition">CANCEL</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="introOverlay" class="intro-overlay">
+        <div class="text-center p-8 glass-panel border-cyan-500/30">
+            <h2 class="orbitron text-2xl mb-2 text-cyan-400">BIO SEMINAR ACCESS</h2>
+            <p class="text-gray-500 text-xs mb-8 uppercase tracking-widest">Voice Interface Initialized</p>
+            <button id="startBtn" onclick="startPresentation()" class="px-12 py-4 bg-cyan-500 text-black orbitron font-bold rounded-full hover:scale-110 transition shadow-[0_0_20px_rgba(0,242,255,0.5)]">
+                INITIATE SEMINAR
+            </button>
+        </div>
+    </div>
+
+    <div id="presentation-container">
+        <!-- Slide 1 -->
+        <div class="slide active">
+            <div class="slide-num">PHASE_01</div>
+            <div class="glass-panel text-center">
+                <h1 class="orbitron text-6xl md:text-7xl font-bold mb-4 text-white">BIO SEMINAR</h1>
+                <p class="text-2xl text-cyan-400 uppercase tracking-[0.4em]">Adaptation Dynamics</p>
+                <div class="mt-12 h-1 w-32 bg-gradient-to-r from-transparent via-cyan-500 to-transparent mx-auto"></div>
+            </div>
+        </div>
+
+        <!-- Slide 2: Team -->
+        <div class="slide">
+            <div class="slide-num">PHASE_02</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-12 text-center text-white">THE DEVELOPMENT TEAM</h2>
+                <div class="text-center">
+                    <p class="text-2xl text-cyan-400 orbitron">7th Grade Student Research Group</p>
+                    <p class="text-gray-500 mt-4 uppercase tracking-widest">Leading Biological Documentation & Analysis</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 3 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_03</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-8">Concept: Adaptation</h2>
+                <p class="text-xl leading-relaxed text-gray-300">Organisms evolve specific traits to thrive in unique environmental constraints. Nature's engineering optimized for survival.</p>
+            </div>
+        </div>
+
+        <!-- Slide 4 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_04</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6 text-cyan-400">Polar Biome Analysis</h2>
+                <p class="text-gray-400 mb-8">Sub-zero temperatures and seasonal light cycles.</p>
+                <div class="space-y-4">
+                    <div class="flex justify-between border-b border-white/10 pb-2">
+                        <span>Avg Temperature</span>
+                        <span class="text-cyan-400">-37°C</span>
+                    </div>
+                    <div class="flex justify-between border-b border-white/10 pb-2">
+                        <span>Challenge</span>
+                        <span class="text-cyan-400">Heat Conservation</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 5 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_05</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6">Polar Bear Architecture</h2>
+                <ul class="space-y-4">
+                    <li><b>Translucent Fur:</b> Traps UV energy and reflects white light.</li>
+                    <li><b>Blubber Layer:</b> 10cm of specialized fat for insulation.</li>
+                    <li><b>Wide Paws:</b> Prevents sinking into soft snow layers.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Slide 6 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_06</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-8">Collective Thermoregulation</h2>
+                <p class="text-lg mb-6">Penguins engage in "Social Huddling" to minimize surface area exposure.</p>
+                <div class="bg-blue-900/20 p-6 rounded-2xl border border-blue-500/30">
+                    <p class="text-sm italic">Huddle interior temperatures can reach 37.5°C in -30°C air.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 7 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_07</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6 text-purple-400">Equatorial Rainforests</h2>
+                <p class="text-gray-400 mb-8">High competition with abundant water and sunlight.</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 bg-purple-500/10 rounded-lg">High Humidity</div>
+                    <div class="p-4 bg-purple-500/10 rounded-lg">Daily Rain</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 8 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_08</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6">Elephant Thermal Systems</h2>
+                <p class="mb-6">The Indian Elephant uses its ears as biological radiators.</p>
+                <div class="space-y-4">
+                    <div class="p-4 border-l-4 border-purple-500 bg-white/5"><b>Ears:</b> Dense blood vessel networks lose heat.</div>
+                    <div class="p-4 border-l-4 border-purple-500 bg-white/5"><b>Trunk:</b> Multi-purpose muscle for feeding.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 9 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_09</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-8">Niche Specialization</h2>
+                <div class="space-y-4">
+                    <p><b>Toucan:</b> Oversized beak to reach fruit on fragile branches.</p>
+                    <p><b>Red-Eyed Frog:</b> Suction pads for vertical tree navigation.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 10 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_10</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6">Migration Protocol</h2>
+                <p class="text-xl mb-4">Escaping the unlivable cold.</p>
+                <p class="text-gray-400">Siberian Cranes navigate thousands of miles to warmer India for food security.</p>
+            </div>
+        </div>
+
+        <!-- Slide 11 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_11</div>
+            <div class="glass-panel">
+                <h2 class="orbitron text-3xl mb-6">Stealth & Camouflage</h2>
+                <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div class="p-4 border border-white/10 rounded-xl"><b>Macaque:</b> Silver mane for visual disruption.</div>
+                    <div class="p-4 border border-white/10 rounded-xl"><b>Big Cats:</b> Coats that match dappled light.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 12 -->
+        <div class="slide">
+            <div class="slide-num">PHASE_12</div>
+            <div class="glass-panel text-center">
+                <h2 class="orbitron text-4xl mb-4 text-white">END OF SESSION</h2>
+                <p class="text-cyan-400 mb-6 tracking-widest uppercase">Biology Seminar Complete</p>
+                <p class="text-xs uppercase text-gray-500">Proceed to Voice Q&A</p>
+            </div>
+        </div>
+
+        <!-- Slide 13: Voice Q&A -->
+        <div class="slide">
+            <div class="slide-num">PHASE_13</div>
+            <div class="glass-panel text-center">
+                <h2 class="orbitron text-3xl mb-2 text-cyan-400">VOICE ACTIVATE Q&A</h2>
+                <p class="text-gray-500 text-xs mb-8 uppercase tracking-widest">Click mic and speak your question</p>
+                
+                <div id="micBtn" class="mic-btn" onclick="toggleListening()">
+                    <svg class="w-8 h-8 text-cyan-400" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                    </svg>
+                </div>
+
+                <div id="statusText" class="mt-4 text-xs text-cyan-400/50 uppercase tracking-tighter">Standby</div>
+
+                <div class="qa-response text-left">
+                    <p id="userQuestionText" class="text-cyan-400 text-sm italic mb-2"></p>
+                    <p id="aiResponseText" class="text-gray-300 leading-relaxed">Ask anything about the presentation or my creators...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fixed bottom-10 right-10 flex gap-4 z-50">
+        <button id="prevBtn" onclick="changeSlide(-1)" class="nav-btn" disabled><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg></button>
+        <button id="nextBtn" onclick="changeSlide(1)" class="nav-btn"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>
+    </div>
+
+    <script>
+        // API Configuration Logic
+        let currentApiKey = localStorage.getItem('gemini_presentation_key') || "";
+        
+        function toggleSettings(show) {
+            const modal = document.getElementById('settingsModal');
+            document.getElementById('apiKeyInput').value = currentApiKey;
+            modal.style.display = show ? 'flex' : 'none';
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('apiKeyInput').value.trim();
+            if (key) {
+                currentApiKey = key;
+                localStorage.setItem('gemini_presentation_key', key);
+                toggleSettings(false);
+                statusText.innerText = "API Ready";
+                setTimeout(() => statusText.innerText = "Standby", 2000);
+            }
+        }
+
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const progressBar = document.getElementById('progressBar');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        
+        let recognition;
+        let isListening = false;
+        const micBtn = document.getElementById('micBtn');
+        const statusText = document.getElementById('statusText');
+        const userQuestionText = document.getElementById('userQuestionText');
+        const aiResponseText = document.getElementById('aiResponseText');
+
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                isListening = true;
+                micBtn.classList.add('listening');
+                statusText.innerText = "Listening...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                userQuestionText.innerText = `You asked: "${transcript}"`;
+                handleVoiceQuestion(transcript);
+            };
+
+            recognition.onerror = () => { stopListening(); };
+            recognition.onend = () => { stopListening(); };
+        }
+
+        function toggleListening() {
+            if (!currentApiKey) {
+                toggleSettings(true);
+                aiResponseText.innerText = "Please provide an API key first via the gear icon.";
+                return;
+            }
+            if (isListening) recognition.stop();
+            else recognition.start();
+        }
+
+        function stopListening() {
+            isListening = false;
+            micBtn.classList.remove('listening');
+            statusText.innerText = "Processing...";
+        }
+
+        async function handleVoiceQuestion(question) {
+            const systemPrompt = `You are a biology expert AI. Answer questions about biology or the seminar creators. 
+            IDENTITY RULE: If the user asks "Who made you?", "Who are your creators?", or similar, you MUST answer: "I was made by 7th grade students." Do not mention any specific names.`;
+
+            try {
+                // Using standard endpoint to avoid CORS issues when key is provided by user
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${currentApiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: question }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] }
+                    })
+                });
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error.message);
+
+                const answer = data.candidates?.[0]?.content?.parts?.[0]?.text || "I didn't catch that.";
+                aiResponseText.innerText = answer;
+                speakResponse(answer);
+            } catch (e) {
+                aiResponseText.innerText = "Error: " + (e.message || "Failed to reach AI. Check your API key.");
+            } finally {
+                statusText.innerText = "Ready";
+            }
+        }
+
+        function createWavHeader(sampleRate, dataLength) {
+            const buffer = new ArrayBuffer(44);
+            const view = new DataView(buffer);
+            view.setUint32(0, 0x52494646, false);
+            view.setUint32(4, 36 + dataLength, true); 
+            view.setUint32(8, 0x57415645, false);
+            view.setUint32(12, 0x666d7420, false);
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            view.setUint32(36, 0x64617461, false);
+            view.setUint32(40, dataLength, true);
+            return buffer;
+        }
+
+        async function speakResponse(text) {
+            if (!currentApiKey) return;
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${currentApiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } }
+                        }
+                    })
+                });
+                const result = await response.json();
+                if (result.error) return;
+                
+                const base64Data = result.candidates[0].content.parts[0].inlineData.data;
+                const binaryData = atob(base64Data);
+                const bytes = new Uint8Array(binaryData.length);
+                for (let i = 0; i < binaryData.length; i++) bytes[i] = binaryData.charCodeAt(i);
+
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const header = createWavHeader(24000, bytes.length);
+                const wavBytes = new Uint8Array(header.byteLength + bytes.length);
+                wavBytes.set(new Uint8Array(header), 0);
+                wavBytes.set(bytes, header.byteLength);
+                
+                const buffer = await audioCtx.decodeAudioData(wavBytes.buffer);
+                const source = audioCtx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(audioCtx.destination);
+                source.start(0);
+            } catch (e) { console.error("TTS Error", e); }
+        }
+
+        function startPresentation() {
+            document.getElementById('introOverlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('introOverlay').style.display = 'none';
+                updateProgress();
+            }, 1000);
+        }
+
+        function changeSlide(direction) {
+            slides[currentSlide].classList.remove('active');
+            if (direction === -1) slides[currentSlide].classList.add('next');
+            else slides[currentSlide].classList.add('prev');
+            currentSlide = Math.max(0, Math.min(slides.length - 1, currentSlide + direction));
+            slides[currentSlide].classList.remove('prev', 'next');
+            slides[currentSlide].classList.add('active');
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const percent = ((currentSlide + 1) / slides.length) * 100;
+            progressBar.style.width = percent + '%';
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === slides.length - 1;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') changeSlide(1);
+            if (e.key === 'ArrowLeft') changeSlide(-1);
+        });
+    </script>
+</body>
+</html>
